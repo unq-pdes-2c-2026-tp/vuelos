@@ -51,7 +51,7 @@ class Command(BaseCommand):
                     disponibilidad=randint(0, capacidad),
                 )
             )
-            
+
         # Vuelo manual para testear fallo
         vuelos.append(
             Vuelo(
