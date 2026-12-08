@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.db.models import F
+from rest_framework.exceptions import ValidationError
 from rest_framework.mixins import CreateModelMixin
 from rest_framework.viewsets import ReadOnlyModelViewSet, GenericViewSet
 
@@ -21,9 +22,15 @@ class VentaVueloViewSet(CreateModelMixin, GenericViewSet):
     queryset = VentaVuelo.objects.all()
     serializer_class = VentaVueloSerializer
 
-    @transaction.atomic()
     def perform_create(self, serializer):
-        super().perform_create(serializer)
-        vuelo: Vuelo = serializer.validated_data["vuelo"]
-        vuelo.disponibilidad = F("disponibilidad") - 1
-        vuelo.save()
+        vuelo_id = serializer.validated_data["vuelo"].pk
+
+        with transaction.atomic():
+            vuelo = Vuelo.objects.select_for_update().get(pk=vuelo_id)
+
+            if vuelo.disponibilidad <= 0:
+                raise ValidationError({"vuelo": "El vuelo no tiene disponibilidad."})
+
+            serializer.save()
+            vuelo.disponibilidad = F("disponibilidad") - 1
+            vuelo.save(update_fields=["disponibilidad"])
